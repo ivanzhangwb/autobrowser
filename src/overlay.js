@@ -39,11 +39,12 @@ export function installOverlay({ origin, css }) {
   let status, pending, target;
   let moving = false;
 
-  function resetPreview() {
+  function resetPreview({ keepPosition = false } = {}) {
     target = null;
     moving = false;
     cursor.style.transitionDuration = '0ms';
     cursor.style.opacity = '0';
+    if (!keepPosition) cursor.style.transform = '';
     outline.hidden = true;
     delete outline.dataset.target;
   }
@@ -107,7 +108,7 @@ export function installOverlay({ origin, css }) {
   function showCursor(duration) {
     outline.hidden = false;
     if (!moving) {
-      cursor.style.transform = 'translate(32vw, 66vh)';
+      cursor.style.transform ||= 'translate(32vw, 66vh)';
       cursor.style.opacity = '1';
       cursor.getBoundingClientRect(); // Establish the start point before transitioning.
     }

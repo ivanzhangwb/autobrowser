@@ -75,7 +75,8 @@ async function connect(page, origin, controller) {
   return () => update;
 }
 
-export async function startDemo({ browser, viewport = null, timing, onPageError } = {}) {
+// Both the scripted demo and the Agent SDK own a fresh local page and control channel.
+export async function openSession({ browser, viewport = null, onPageError } = {}) {
   const server = await serveFixture();
   const controller = new Controller();
   let context;
@@ -97,14 +98,20 @@ export async function startDemo({ browser, viewport = null, timing, onPageError 
     page.on('console', message => { if (message.type() === 'error') onPageError?.(); });
     const lastUpdate = await connect(page, server.origin, controller);
     await page.goto(server.origin + '/', { waitUntil: 'domcontentloaded' });
-
-    const done = runSteps(page, controller, timing).then(async () => {
-      await lastUpdate();
-      return controller.state;
-    });
-    return { page, controller, done, close };
+    await page.waitForFunction(() => window.__autobrowser?.ready, null, { timeout: 5000 });
+    return { page, controller, lastUpdate, close };
   } catch (error) {
     await close();
     throw error;
   }
+}
+
+export async function startDemo(options) {
+  const session = await openSession(options);
+  const { page, controller, lastUpdate } = session;
+  const done = runSteps(page, controller, options.timing).then(async () => {
+    await lastUpdate();
+    return controller.state;
+  });
+  return { ...session, done };
 }
