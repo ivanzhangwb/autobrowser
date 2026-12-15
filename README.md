@@ -18,6 +18,12 @@ npm start
 
 已在仓库目录时从 `npm ci` 开始。后续运行只需 `npm start`。一次正常演示约 24 秒。完成和终止都会移除浮层，保留浏览器供检查。关闭演示窗口或在终端按 `Ctrl+C`，即可退出进程并关闭本地服务。
 
+### 用 Agent SDK 操作
+
+运行 `npm run agent`，可以看到同一张明信片由 [JavaScript 示例](examples/postcard.mjs) 根据页面快照完成。示例通过 Chromium CDP 读取无障碍树，按角色和名称选出 `@编号`，使用 Playwright 执行填写、滚动和点击。跳转到预览页后，它重新获取收藏按钮的编号。示例使用固定步骤，无需模型服务。
+
+想自己编排操作，见 [SDK 快速上手](docs/agent.md)。另有[快照与编号](docs/snapshot.md)和[可中断执行器](docs/executor.md)的接口说明。
+
 ## 亲手验证
 
 每一轮从 `npm start` 开始。接管后可以一直停留在页面上，不会倒计时自动恢复。
@@ -47,9 +53,11 @@ npm start
 | `RUNNING` | 全部完成 | `STOPPED`，原因为 `completed` |
 | `STOPPED` | 刷新、旧消息或继续 | 保持终态 |
 
-**停止的边界**　点击接管或终止会先在页面冻结预览。宿主处理请求后，不再派发新的自动输入。已经交给浏览器的一次点击或一个字符可能完成，无法撤销。如果页面主线程卡住，可在终端按 `Ctrl+C` 退出。
+**停止的边界**　点击接管或终止会先在页面冻结预览。宿主处理请求后，不再派发新的自动输入。已经交给浏览器的一次点击、一个字符或一次滚动增量可能完成，无法撤销。如果页面主线程卡住，可在终端按 `Ctrl+C` 退出。
 
-**未确认的点击**　选风景、跳转和收藏都要验证页面效果。若点击已经发出却未看到预期结果，任务会暂停并提示「请核对目标后继续」。可以手动完成当前动作再继续，或直接终止。刷新和继续不会让脚本重新派发那次点击。
+**刷新与未确认的点击**　`npm start` 认识演示页的固定控件，刷新后可以重新定位。选风景、跳转和收藏都要验证页面效果。若点击已经发出却未看到预期结果，任务会暂停并提示「请核对目标后继续」。可以手动完成当前动作再继续，或直接终止。
+
+`npm run agent` 使用文档内的编号。意外刷新或替换目标可能让正在使用的编号失效，示例会停止并保留页面。自写脚本收到 `STALE_REF` 后可以重新快照，核对页面效果再决定下一步。两种演示都不会自动重放已派发的点击。
 
 ## 文件清单
 
@@ -58,12 +66,17 @@ npm start
 | [demo.mjs](demo.mjs) | 启动有界面 Chromium，等待窗口关闭，处理退出信号 |
 | [src/session.mjs](src/session.mjs) | 本地 HTTP 服务、临时浏览器上下文、双向通信和清理 |
 | [src/controller.mjs](src/controller.mjs) | 状态机、运行信号、暂停与唤醒 |
-| [src/actions.mjs](src/actions.mjs) | 五步任务、预览、输入、效果确认与中断 |
+| [src/actions.mjs](src/actions.mjs) | 固定五步演示与效果确认 |
+| [src/snapshot.mjs](src/snapshot.mjs) | 无障碍树快照、控件编号和节点解析 |
+| [src/executor.mjs](src/executor.mjs) | 两种演示共用的预览、点击、输入、滚动和中断 |
+| [src/agent.mjs](src/agent.mjs) · [examples/postcard.mjs](examples/postcard.mjs) | SDK 入口和按编号操作的完整示例 |
 | [src/overlay.js](src/overlay.js) · [src/overlay.css](src/overlay.css) | 注入、动画、目标提示与控制浮窗 |
 | [fixture/index.html](fixture/index.html) · [fixture/result.html](fixture/result.html) | 本地编辑页与跨文档预览页 |
 | [fixture/studio.js](fixture/studio.js) · [fixture/studio.css](fixture/studio.css) | 草稿、收藏和响应式布局 |
 | [fixture/alpine.svg](fixture/alpine.svg) · [fixture/coast.svg](fixture/coast.svg) | 两幅本地风景插图 |
 | [test/controller.test.mjs](test/controller.test.mjs) · [test/browser.test.mjs](test/browser.test.mjs) | Node.js 单元测试与真实 Chromium 交互测试 |
+| [快照测试](test/snapshot.test.mjs) · [执行器测试](test/executor.test.mjs) · [SDK 测试](test/agent.test.mjs) | 编号失效、动作中断和跨页流程 |
+| [快照验证](scripts/verify-snapshot.mjs) · [执行器验证](scripts/verify-executor.mjs) · [SDK 验证](scripts/verify-agent.mjs) | 可复现的验证脚本和截图 |
 | [package.json](package.json) · [package-lock.json](package-lock.json) · [.gitignore](.gitignore) | npm 命令、依赖版本与忽略规则 |
 | [README.md](README.md) · [调研纪要](docs/ego-lite-core-mechanisms.zh-CN.md) | 运行指南、证据和局限 |
 
@@ -73,14 +86,23 @@ npm start
 npm test
 npm run test:unit
 npm run test:browser
+npm run test:agent
 ```
 
-`npm test` 包含另外两组测试。浏览器测试使用无界面 Chromium 和缩短的预览时间。可以单独运行某条用例，例如 `node --test --test-name-pattern=遮挡 test/browser.test.mjs`。
+`npm test` 运行全部测试。`test:browser` 使用无界面 Chromium 和缩短的预览时间，包含 `test:agent`。可以单独运行某条用例，例如 `node --test --test-name-pattern=遮挡 test/browser.test.mjs`。
 
-需要调整演示速度时，修改 [动作模块](src/actions.mjs) 顶部的 `defaults`。单位为毫秒，`lead` 是开始前的等待，`move` 是移动时间，`dwell` 是抵达后停留，`character` 是逐字间隔，`gap` 是步骤间隔。开发者工具的 Elements 面板中可以展开 `#autobrowser` 的 Shadow Root。宿主状态可在 `Controller` 的 `#update` 处设断点查看。
+在仓库根目录运行以下脚本可重现验证过程，截图写入已忽略的 `test-results/issue-*/`。仓库内保留了[编号](docs/verification/issue-1/refs.jpg)、[滚动中接管](docs/verification/issue-2/paused.jpg)和[人工改写后的结果](docs/verification/issue-3/result.jpg)等示例。
+
+```sh
+node scripts/verify-snapshot.mjs
+node scripts/verify-executor.mjs
+node scripts/verify-agent.mjs
+```
+
+可以通过 `timing` 调整速度，单位为毫秒。[执行器](src/executor.mjs) 的 `move` 是移动时间，`dwell` 是抵达后停留，`character` 是逐字间隔，`scroll` 是滚动增量间隔。[固定演示](src/actions.mjs) 还有启动等待 `lead` 和步骤间隔 `gap`。开发者工具的 Elements 面板中可以展开 `#autobrowser` 的 Shadow Root。宿主状态可在 `Controller` 的 `#update` 处设断点查看。
 
 ## 数据与适用范围
 
 - 本地服务只监听 `127.0.0.1` 的随机端口，仅读取列出的演示资源。临时上下文限制页面网络请求到该服务，不连接已有浏览器或使用个人登录资料。
 - 为支持刷新和跨页预览，示例把称呼、寄语、图案和收藏标志存入当前标签页的 `sessionStorage`。演示不把字段内容写入日志或仓库。请使用虚构文字，关闭演示窗口后清空临时上下文。
-- 本原型针对两张已知页面的顶层 DOM。没有通用的页面理解、跨域 iframe 定位、浏览器原生控件或第三方网站适配。Shadow DOM 仅隔离样式，不能作为权限边界。
+- SDK 仅开放两张本地示例页，处理顶层文档和顶层滚动。跨域 iframe、嵌套滚动、浏览器原生控件和第三方网站未覆盖。Shadow DOM 仅隔离样式，不能作为权限边界。

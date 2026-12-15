@@ -1,5 +1,7 @@
 import { chromium } from 'playwright';
 import { startDemo } from './src/session.mjs';
+import { startAgent } from './src/agent.mjs';
+import { runPostcardDemo } from './examples/postcard.mjs';
 
 let browser, demo;
 const exit = Promise.withResolvers();
@@ -12,19 +14,22 @@ process.once('SIGINT', interrupt);
 process.once('SIGTERM', interrupt);
 
 try {
+  const useAgent = process.argv.includes('--agent');
   browser = await chromium.launch({
     headless: false, handleSIGINT: false, handleSIGTERM: false,
-    args: ['--window-size=1340,940']
+    args: [useAgent ? '--window-size=1200,740' : '--window-size=1340,940']
   });
   browser.on('disconnected', interrupt);
-  demo = await startDemo({
+  const start = useAgent ? startAgent : startDemo;
+  demo = await start({
     browser, onPageError: () => console.error('演示页有错误，请检查本地页面。')
   });
   demo.page.on('close', interrupt);
   if (demo.page.isClosed()) interrupt();
   console.log('演示已开始。右下角可接管、继续或终止。关闭演示窗口或按 Ctrl+C 退出。');
-  const state = await Promise.race([demo.done, exit.promise]);
+  const state = await Promise.race([useAgent ? runPostcardDemo(demo) : demo.done, exit.promise]);
   if (state && state.reason !== 'closed') {
+    if (state.reason === 'target-changed') console.log('目标已变化或无法确认，已停止演示。请核对页面，重新运行可开始新任务。');
     console.log(state.reason === 'completed' ? '自动操作已完成。' : '自动操作已终止。');
     console.log('页面已保留，关闭演示窗口即可退出。');
     await exit.promise;
