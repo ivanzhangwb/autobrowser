@@ -32,6 +32,7 @@
   box-shadow: 0 3px 12px #164fb82e;
 }
 .hint.below { top: calc(100% + 7px); bottom: auto; }
+.outline[data-target="scroll"] { width: 1px; height: 1px; border: 0; box-shadow: none; }
 .cursor {
   left: 0; top: 0; opacity: 0;
   transition: transform 0ms cubic-bezier(.25,.08,.16,1);
