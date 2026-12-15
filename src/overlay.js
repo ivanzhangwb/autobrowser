@@ -104,10 +104,8 @@ export function installOverlay({ origin, css }) {
       (rect.top + rect.height / 2 - 2) + 'px)';
   }
 
-  function preview(element, duration) {
-    target = element;
+  function showCursor(duration) {
     outline.hidden = false;
-    outline.dataset.target = target.id;
     if (!moving) {
       cursor.style.transform = 'translate(32vw, 66vh)';
       cursor.style.opacity = '1';
@@ -115,7 +113,26 @@ export function installOverlay({ origin, css }) {
     }
     moving = true;
     cursor.style.transitionDuration = duration + 'ms';
+  }
+
+  function preview(element, duration, label) {
+    target = element;
+    outline.dataset.target = target.id;
+    hint.textContent = label;
+    showCursor(duration);
     position();
+  }
+
+  function previewScroll(delta, duration) {
+    target = null;
+    const y = delta > 0 ? '60vh' : '40vh';
+    outline.dataset.target = 'scroll';
+    outline.style.cssText = 'left:50vw;top:' + y;
+    hint.style.left = '0';
+    hint.classList.remove('below');
+    hint.textContent = delta > 0 ? '↓ 向下滚动' : '↑ 向上滚动';
+    showCursor(duration);
+    cursor.style.transform = 'translate(50vw,' + y + ')';
   }
 
   const listeners = new AbortController();
@@ -129,6 +146,8 @@ export function installOverlay({ origin, css }) {
     get target() { return target; },
     render,
     preview,
+    previewScroll,
+    resetPreview,
     pulse() {
       if (matchMedia('(prefers-reduced-motion: reduce)').matches) return;
       find('.cursor i').animate(
