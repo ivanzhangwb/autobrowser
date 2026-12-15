@@ -1,0 +1,33 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>写一张明信片 · 远山邮局</title>
+  <link rel="icon" href="data:,">
+  <link rel="stylesheet" href="/studio.css">
+  <script type="module" src="/studio.js"></script>
+</head>
+<body>
+  <header></header>
+  <main>
+    <article aria-label="明信片实时预览"></article>
+    <section>
+      <div class="steps"><strong>01　编辑</strong><i></i>02　预览</div>
+      <h1>写一张明信片</h1>
+      <label for="recipient">收件人</label>
+      <input id="recipient" placeholder="写下称呼" maxlength="16" autocomplete="off">
+      <label for="message">寄语</label>
+      <textarea id="message" placeholder="有什么想对远方说的？" maxlength="48" rows="3" autocomplete="off"></textarea>
+      <fieldset>
+        <legend>选择风景</legend>
+        <div class="scenes">
+          <button id="alpine" aria-pressed="true"><img src="/alpine.svg" alt="">山间晨雾</button>
+          <button id="coast" aria-pressed="false"><img src="/coast.svg" alt="">海岸落日</button>
+        </div>
+      </fieldset>
+      <button class="primary" id="next">预览明信片 <span aria-hidden="true">→</span></button>
+    </section>
+  </main>
+</body>
+</html>

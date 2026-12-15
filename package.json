@@ -1,0 +1,17 @@
+{
+  "name": "autobrowser",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "可接管、可终止的本地浏览器自动化演示",
+  "engines": { "node": ">=22" },
+  "scripts": {
+    "start": "node demo.mjs",
+    "test": "node --test test/*.test.mjs",
+    "test:unit": "node --test test/controller.test.mjs",
+    "test:browser": "node --test test/browser.test.mjs"
+  },
+  "dependencies": {
+    "playwright": "1.65.2"
+  }
+}
